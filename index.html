@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nathan Hubbard — The Alpine Line</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23c9a566'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #ece1c8;
+      --cream-dim: rgba(236, 225, 200, 0.72);
+      --brass: #c9a566;
+      --ink: #14110c;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: auto; }
+    html, body { background: #0b0906; }
+    body {
+      font-family: 'Jost', sans-serif;
+      color: var(--cream);
+      overflow-x: hidden;
+    }
+    canvas.webgl { position: fixed; top: 0; left: 0; z-index: 0; display: block; }
+
+    .spacer { height: 700vh; position: relative; z-index: 1; pointer-events: none; }
+
+    /* ---------- loading veil ---------- */
+    #veil {
+      position: fixed; inset: 0; z-index: 50;
+      background: #0b0906;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px;
+      transition: opacity 1.4s ease;
+    }
+    #veil.gone { opacity: 0; pointer-events: none; }
+    #veil .mark {
+      font-family: 'Cormorant Garamond', serif; font-weight: 600;
+      font-size: 15px; letter-spacing: 0.42em; text-indent: 0.42em;
+      color: var(--brass); text-transform: uppercase;
+    }
+    #veil .rule { width: 64px; height: 1px; background: rgba(201,165,102,0.4); }
+
+    /* ---------- route nav ---------- */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+      display: flex; justify-content: center; padding: 22px 0 14px;
+      pointer-events: none;
+      opacity: 0; transition: opacity 1.2s ease 0.6s;
+    }
+    body.ready nav { opacity: 1; }
+    .route { display: flex; align-items: center; pointer-events: auto; }
+    .route a {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      text-decoration: none; color: var(--cream-dim);
+      font-size: 10px; letter-spacing: 0.34em; text-indent: 0.34em; text-transform: uppercase;
+      font-weight: 400; padding: 0 8px;
+      transition: color 0.5s ease;
+    }
+    .route a .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      border: 1px solid var(--brass); background: transparent;
+      transition: background 0.5s ease, box-shadow 0.5s ease;
+    }
+    .route a.live { color: var(--cream); }
+    .route a.live .dot { background: var(--brass); box-shadow: 0 0 10px rgba(201,165,102,0.8); }
+    .route .leg { width: 72px; height: 1px; background: rgba(201,165,102,0.35); margin-top: -17px; }
+    .route { position: relative; }
+    #train-dot {
+      position: absolute; top: 1px; width: 9px; height: 5px; border-radius: 2px;
+      background: var(--brass); box-shadow: 0 0 8px rgba(201,165,102,0.9);
+      pointer-events: none; transition: none;
+    }
+
+    /* ---------- overlay copy ---------- */
+    .stop {
+      position: fixed; z-index: 10; pointer-events: none;
+      opacity: 0; visibility: hidden;
+    }
+    .stop .inner { pointer-events: auto; }
+    .kicker {
+      font-size: 11px; letter-spacing: 0.38em; text-indent: 0.38em; text-transform: uppercase;
+      color: var(--brass); font-weight: 400; margin-bottom: 14px;
+    }
+    h1, h2 { font-family: 'Cormorant Garamond', serif; font-weight: 600; line-height: 1.02; }
+
+    #stop-hero { left: 7vw; top: 50%; transform: translateY(-50%); max-width: 560px; }
+    #stop-hero h1 {
+      font-size: clamp(56px, 7vw, 104px); color: var(--cream);
+      text-shadow: 0 2px 28px rgba(10, 7, 3, 0.75), 0 1px 6px rgba(10, 7, 3, 0.5);
+    }
+    .stop h2, .kicker, .stop p { text-shadow: 0 1px 18px rgba(10, 7, 3, 0.7); }
+    #stop-hero .role {
+      font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500;
+      font-size: clamp(20px, 1.8vw, 26px); color: var(--cream-dim); margin-top: 18px; line-height: 1.5;
+    }
+    #stop-hero .hint {
+      margin-top: 38px; font-size: 10px; letter-spacing: 0.34em; text-indent: 0.34em;
+      text-transform: uppercase; color: var(--cream-dim);
+      display: flex; align-items: center; gap: 14px;
+    }
+    #stop-hero .hint::after { content: ''; width: 46px; height: 1px; background: rgba(201,165,102,0.5); }
+
+    #stop-work { left: 7vw; top: 50%; transform: translateY(-50%); max-width: 480px; }
+    #stop-work h2 { font-size: clamp(40px, 4.6vw, 64px); color: var(--cream); margin-bottom: 26px; }
+    .project { padding: 18px 0; border-top: 1px solid rgba(201,165,102,0.28); }
+    .project:last-child { border-bottom: 1px solid rgba(201,165,102,0.28); }
+    .project .pname {
+      font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600; color: var(--cream);
+    }
+    .project .pdesc { font-size: 13.5px; font-weight: 300; color: var(--cream-dim); margin-top: 5px; letter-spacing: 0.02em; line-height: 1.55; }
+
+    #stop-contact { left: 7vw; top: 50%; transform: translateY(-50%); max-width: 520px; }
+    #stop-contact h2 { font-size: clamp(40px, 4.6vw, 64px); color: var(--cream); }
+    #stop-contact .lede {
+      font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 21px;
+      color: var(--cream-dim); margin-top: 16px; line-height: 1.55;
+    }
+    #stop-contact .mail {
+      display: inline-block; margin-top: 30px;
+      font-size: 14px; letter-spacing: 0.18em; color: var(--brass);
+      text-decoration: none; border-bottom: 1px solid rgba(201,165,102,0.45);
+      padding-bottom: 4px;
+    }
+    #stop-contact .mail:hover { color: var(--cream); border-color: var(--cream); }
+    #stop-contact .lines { margin-top: 26px; display: flex; gap: 28px; }
+    #stop-contact .lines a {
+      font-size: 10.5px; letter-spacing: 0.3em; text-indent: 0.3em; text-transform: uppercase;
+      color: var(--cream-dim); text-decoration: none;
+    }
+    #stop-contact .lines a:hover { color: var(--cream); }
+  </style>
+</head>
+<body>
+  <div id="veil">
+    <div class="mark">The Alpine Line</div>
+    <div class="rule"></div>
+  </div>
+
+  <nav>
+    <div class="route">
+      <a href="#" data-target="0"><span class="dot"></span><span>Seat 14A</span></a>
+      <span class="leg"></span>
+      <a href="#" data-target="0.46"><span class="dot"></span><span>Gallery Car</span></a>
+      <span class="leg"></span>
+      <a href="#" data-target="0.93"><span class="dot"></span><span>Mail Car</span></a>
+      <span id="train-dot"></span>
+    </div>
+  </nav>
+
+  <section class="stop" id="stop-hero" data-range="0,0.18">
+    <div class="inner">
+      <div class="kicker">The Alpine Line &mdash; Carriage 7, Seat 14A</div>
+      <h1>Nathan<br>Hubbard</h1>
+      <p class="role">Designer &amp; developer. I build quiet, careful things for the web &mdash; currently somewhere between the valley and the pass.</p>
+      <div class="hint">Scroll to walk the carriage</div>
+    </div>
+  </section>
+
+  <section class="stop" id="stop-work" data-range="0.34,0.62">
+    <div class="inner">
+      <div class="kicker">The Gallery Car &mdash; Selected Work</div>
+      <h2>Posted along<br>the line.</h2>
+      <div class="project">
+        <div class="pname">Halftone</div>
+        <div class="pdesc">An editorial engine for small magazines — typography-first, fast as a timetable.</div>
+      </div>
+      <div class="project">
+        <div class="pname">Waypoint</div>
+        <div class="pdesc">A travel journal that draws your route as you write it. Maps, margins, memory.</div>
+      </div>
+      <div class="project">
+        <div class="pname">This train</div>
+        <div class="pdesc">You're riding it. A portfolio set aboard a carriage crossing the Alps, built in WebGL.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stop" id="stop-contact" data-range="0.8,1">
+    <div class="inner">
+      <div class="kicker">The Mail Car &mdash; Correspondence</div>
+      <h2>Send a postcard.</h2>
+      <p class="lede">The mail van is collected at the next station. Anything you write reaches me well before the snow does.</p>
+      <a class="mail" href="mailto:hubbard_nathan@outlook.com">hubbard_nathan@outlook.com</a>
+      <div class="lines">
+        <a href="https://github.com/" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://www.linkedin.com/" target="_blank" rel="noreferrer">LinkedIn</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="spacer"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
